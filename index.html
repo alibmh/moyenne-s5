@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Moyenne S5 – Génie industriel</title>
+<meta name="theme-color" content="#0B3B2E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moyenne S5">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--g:#0B3B2E;--g2:#145a46;--y:#F6C915;--bg:#F1F5F2;--ink:#12261f;--mute:#5d7068;--line:#d5dfd9;--bad:#b3261e}
+*{box-sizing:border-box}
+html{background:var(--g)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--g);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 20px 22px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:15px;font-weight:600;opacity:.85}
+.avg{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.avg b{font-size:56px;line-height:1;color:var(--y);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.avg span{font-size:18px;color:#cfe3da}
+#sub{margin:6px 0 0;font-size:14px;color:#cfe3da}
+#state{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:var(--y);color:var(--g);font-size:13px;font-weight:700}
+#state:empty{display:none}
+main{max-width:560px;margin:0 auto;padding:6px 16px 40px}
+h2{font-size:14px;font-weight:700;color:var(--g2);margin:24px 4px 6px}
+h2 small{font-weight:400;color:var(--mute)}
+.mod{background:#fff;border-left:4px solid var(--y);padding:12px 14px;margin-bottom:8px;border-radius:0 10px 10px 0}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.name{font-weight:600}
+.coef{flex:none;font-size:13px;color:var(--g);background:#fbefb0;padding:1px 8px;border-radius:99px;font-weight:600}
+.row{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
+label{flex:1;font-size:12px;color:var(--mute)}
+input{display:block;width:100%;margin-top:3px;font:inherit;font-size:18px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus{outline:3px solid var(--y);border-color:var(--g)}
+input.bad{border-color:var(--bad);background:#fdeceb}
+.res{flex:none;min-width:74px;text-align:right;font-size:12px;color:var(--mute)}
+.res b{display:block;font-size:20px;color:var(--g)}
+button{margin-top:24px;width:100%;padding:12px;font:inherit;font-weight:600;color:var(--g);background:transparent;border:2px solid var(--g);border-radius:10px}
+button:active{background:var(--y)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Moyenne du semestre 5 · Génie industriel</h1>
+  <div class="avg"><b id="avg">–</b><span>/ 20</span></div>
+  <p id="sub">Saisissez vos notes.</p>
+  <div id="state"></div>
+</header>
+<main>
+  <h2>Modules avec TD et examen <small>(TD × 0,4 + examen × 0,6)</small></h2>
+  <div id="l1"></div>
+  <h2>Modules à note unique</h2>
+  <div id="l2"></div>
+  <button id="reset" type="button">Effacer toutes les notes</button>
+</main>
+<script>
+// Pour modifier un module : change son nom, son coef ou son type ('te' = TD + examen, 'n' = note unique).
+const MODULES=[
+ {id:'auto',name:'Automatique industrielle',coef:3,type:'te'},
+ {id:'maint',name:'Maintenance et sûreté de fonctionnement',coef:2,type:'te'},
+ {id:'opt',name:'Optimisation et mesure du travail',coef:2,type:'te'},
+ {id:'proc',name:"Procédés d'élaboration et d…",coef:2,type:'te'},
+ {id:'cao',name:'Conception assistée par ordinateur',coef:2,type:'n'},
+ {id:'tpauto',name:'TP Automatique industrielle',coef:1,type:'n'},
+ {id:'tpmaint',name:'TP Maintenance et sûreté de fonctionnement',coef:1,type:'n'},
+ {id:'tpopt',name:'TP Optimisation et mesure du travail',coef:1,type:'n'},
+ {id:'droit',name:"Droit de l'entreprise",coef:1,type:'n'},
+ {id:'model',name:"Modélisation d'entreprise",coef:1,type:'n'},
+ {id:'secu',name:'Sécurité électrique',coef:1,type:'n'}
+];
+const KEY='moyenne-s5-v1',$=s=>document.querySelector(s);
+let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const num=v=>{v=String(v==null?'':v).trim().replace(',','.');return v===''?null:Number(v)};
+const ok=n=>n!==null&&!isNaN(n)&&n>=0&&n<=20;
+const fmt=n=>n.toFixed(2).replace('.',',');
+const TOTAL=MODULES.reduce((s,m)=>s+m.coef,0);
+const field=(m,k,t)=>`<label>${t}<input inputmode="decimal" autocomplete="off" placeholder="0–20" data-m="${m.id}" data-k="${k}" value="${data[m.id+k]??''}"></label>`;
+const card=m=>`<div class="mod"><div class="top"><span class="name">${m.name}</span><span class="coef">coef ${m.coef}</span></div><div class="row">${m.type==='te'?field(m,'td','Note TD')+field(m,'ex','Note examen'):field(m,'n','Note')}<div class="res" id="r-${m.id}">–</div></div></div>`;
+$('#l1').innerHTML=MODULES.filter(m=>m.type==='te').map(card).join('');
+$('#l2').innerHTML=MODULES.filter(m=>m.type==='n').map(card).join('');
+
+function calc(){
+  let sum=0,cs=0;
+  MODULES.forEach(m=>{
+    const ks=m.type==='te'?['td','ex']:['n'],v=ks.map(k=>num(data[m.id+k]));
+    document.querySelectorAll(`[data-m="${m.id}"]`).forEach((el,i)=>el.classList.toggle('bad',v[i]!==null&&!ok(v[i])));
+    const r=$('#r-'+m.id);
+    if(v.every(ok)){
+      const s=m.type==='te'?v[0]*0.4+v[1]*0.6:v[0],pts=s*m.coef;
+      sum+=pts;cs+=m.coef;
+      r.innerHTML=`<b>${fmt(s)}</b>${fmt(pts)} pts`;
+    }else r.textContent='–';
+  });
+  const done=cs===TOTAL;
+  $('#avg').textContent=cs?fmt(sum/cs):'–';
+  $('#sub').textContent=cs?(done?`Moyenne générale (${TOTAL} coefficients)`:`Moyenne provisoire : ${cs} / ${TOTAL} coefficients saisis`):'Saisissez vos notes.';
+  $('#state').textContent=done?(sum/cs>=10?'Moyenne ≥ 10':'Moyenne < 10'):'';
+}
+document.addEventListener('input',e=>{
+  const el=e.target;if(!el.dataset.m)return;
+  data[el.dataset.m+el.dataset.k]=el.value;
+  try{localStorage.setItem(KEY,JSON.stringify(data))}catch(x){}
+  calc();
+});
+$('#reset').onclick=()=>{
+  if(!confirm('Effacer toutes les notes ?'))return;
+  data={};try{localStorage.removeItem(KEY)}catch(x){}
+  document.querySelectorAll('input').forEach(i=>i.value='');calc();
+};
+calc();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
